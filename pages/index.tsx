@@ -9769,6 +9769,22 @@ function normalizarCatGlobal(raw:string):string{
   return "SIN CATEGORÍA"
 }
 
+// Inferir categoría por nombre del artículo cuando seccion=General o está vacía
+function inferirCatPorNombre(nombre:string):string{
+  const n=(nombre||"").toUpperCase()
+  // Flores / decoración
+  if(n.includes("FLOR")||n.includes("ARREGL")||n.includes("CENTRO")||n.includes("PETALOS")||n.includes("PÉTALO")||n.includes("BOUQUET")||n.includes("RAMO")||n.includes("VERDE")||n.includes("FOLLAJE")||n.includes("ORQUID")||n.includes("DECORAC")) return "FLORES"
+  // Vajilla
+  if(n.includes("COPA")||n.includes("PLATO")||n.includes("TAZA")||n.includes("TENEDOR")||n.includes("CUCHARA")||n.includes("CUCHILLO")||n.includes("CHAROLA")||n.includes("JARRA")||n.includes("VASO")||n.includes("VAJILL")) return "VAJILLA"
+  // Mantelería
+  if(n.includes("MANTEL")||n.includes("CAMINO")||n.includes("SERVILLETA")||n.includes("FUNDA")||n.includes("LAZO")||n.includes("MOÑO")||n.includes("MOLLETON")||n.includes("MOLLETÓN")) return "MANTELERIA"
+  // Carpas / estructuras
+  if(n.includes("CARPA")||n.includes("TOLDO")||n.includes("ESTRUCTURA")||n.includes("TEMPLETE")||n.includes("TARIMA")) return "CARPAS"
+  // Mobiliario (default para mesas, sillas, muebles)
+  if(n.includes("MESA")||n.includes("SILLA")||n.includes("SOFA")||n.includes("SOFÁ")||n.includes("SILLÓN")||n.includes("SILLÓ")||n.includes("BARRA")||n.includes("APARADOR")||n.includes("VITRINA")||n.includes("LOUNGE")||n.includes("PUFF")||n.includes("BANCO")||n.includes("LOVE SEAT")||n.includes("CAMA")||n.includes("PERCHERO")||n.includes("ESPEJO")||n.includes("BIOMBO")||n.includes("CARRO")||n.includes("BACKDROP")||n.includes("PEDESTAL")) return "MOBILIARIO"
+  return "SIN CATEGORÍA"
+}
+
 function generarSplitsDesdeContrato(contrato:any):any[]{
   const arts=contrato.articulos||[]
   // Fecha preparación = día anterior al evento
@@ -9812,9 +9828,10 @@ function generarSplitsDesdeContrato(contrato:any):any[]{
       if(nom.includes("TRASLADO")||nom.includes("MONTAJE")||nom.includes("ENVIO")||nom.includes("ENVÍO"))return false
       // Rutas y Desmonte = todos los artículos
       if(tipo.cats.includes("__ALL__"))return true
-      // Normalizar categoría igual que el dashboard
-      const catNorm=normalizarCatGlobal(a.seccion||a.categoria||"")
-      // Bases: CARPAS o ESTRUCTURA
+      // Normalizar categoría igual que el dashboard; si es SIN CATEGORÍA, inferir por nombre
+      let catNorm=normalizarCatGlobal(a.seccion||a.categoria||"")
+      if(catNorm==="SIN CATEGORÍA") catNorm=inferirCatPorNombre(a.nombre||"")
+      // Bases: CARPAS
       if(tipo.id==="bases") return catNorm==="CARPAS"
       return tipo.cats.includes(catNorm)
     })
