@@ -10,22 +10,35 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   // GET — listar splits (por contrato_id o por semana)
   if (req.method === "GET") {
     const { contrato_id, fecha_desde, fecha_hasta, tipo, estado } = req.query
-    let q = supabase.from("splits").select("*")
-    if (contrato_id) q = q.eq("contrato_id", contrato_id)
-    if (tipo) q = q.eq("tipo", tipo)
-    if (estado) q = q.eq("estado", estado)
-    // Filter by fecha_evento OR fecha_evento_original to catch all splits in the week
-    if (fecha_desde && fecha_hasta) {
-      q = q.or(`fecha_evento.gte.${fecha_desde},fecha_evento_original.gte.${fecha_desde}`)
-        .or(`fecha_evento.lte.${fecha_hasta},fecha_evento_original.lte.${fecha_hasta}`)
-    } else {
-      if (fecha_desde) q = q.gte("fecha_evento", fecha_desde)
-      if (fecha_hasta) q = q.lte("fecha_evento", fecha_hasta)
+    // Evitar que el navegador sirva una respuesta vieja (304) después de generar splits
+    res.setHeader("Cache-Control", "no-store")
+    const build = () => {
+      let q = supabase.from("splits").select("*")
+      if (contrato_id) q = q.eq("contrato_id", contrato_id)
+      if (tipo) q = q.eq("tipo", tipo)
+      if (estado) q = q.eq("estado", estado)
+      // Filter by fecha_evento OR fecha_evento_original to catch all splits in the week
+      if (fecha_desde && fecha_hasta) {
+        q = q.or(`fecha_evento.gte.${fecha_desde},fecha_evento_original.gte.${fecha_desde}`)
+          .or(`fecha_evento.lte.${fecha_hasta},fecha_evento_original.lte.${fecha_hasta}`)
+      } else {
+        if (fecha_desde) q = q.gte("fecha_evento", fecha_desde)
+        if (fecha_hasta) q = q.lte("fecha_evento", fecha_hasta)
+      }
+      // id como desempate para que la paginación sea estable
+      return q.order("fecha_evento", { ascending: true }).order("tipo", { ascending: true }).order("id", { ascending: true })
     }
-    q = q.order("fecha_evento", { ascending: true }).order("tipo", { ascending: true })
-    const { data, error } = await q
-    if (error) return res.status(500).json({ error: error.message })
-    return res.status(200).json(data || [])
+    // Paginar: Supabase corta a 1000 filas por request y una semana ya supera ese número
+    const PAGE = 1000
+    let all: any[] = []
+    for (let from = 0, i = 0; i < 30; i++, from += PAGE) {
+      const { data, error } = await build().range(from, from + PAGE - 1)
+      if (error) return res.status(500).json({ error: error.message })
+      if (!data || data.length === 0) break
+      all = all.concat(data)
+      if (data.length < PAGE) break
+    }
+    return res.status(200).json(all)
   }
 
   // POST — crear splits para un contrato
