@@ -10037,33 +10037,40 @@ function SplitsSection({token,contratos,logoUrl}:{token:string,contratos:any[],l
   const [generandoLocal,setGenerandoLocal]=useState<string|null>(null)
   const generarSplitsLocal=async(contrato:any)=>{
     setGenerandoLocal(contrato.id)
-    // Borrar splits anteriores EXCEPTO proveedores
-    const existR=await fetch(`/api/splits?contrato_id=${contrato.id}`,{headers:{Authorization:`Bearer ${token}`}})
-    const exist=await existR.json()
-    if(Array.isArray(exist)){
-      const toDel=exist.filter((s:any)=>s.tipo!=="proveedor")
-      await Promise.all(toDel.map((s:any)=>
-        fetch(`/api/splits?id=${s.id}`,{method:"DELETE",headers:{Authorization:`Bearer ${token}`}})
-      ))
-    }
-    const nuevos=generarSplitsDesdeContrato(contrato)
-    if(nuevos.length===0){
-      alert("⚠️ No se generaron splits: el contrato no tiene artículos.")
-      setGenerandoLocal(null)
-      return
-    }
-    const r=await fetch("/api/splits",{
-      method:"POST",
-      headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},
-      body:JSON.stringify(nuevos)
-    })
-    const data=await r.json()
-    if(Array.isArray(data)&&data.length>0){
-      await cargar()
-    } else {
-      const errMsg=data?.error||data?.errors?.[0]?.error||JSON.stringify(data)||"Error desconocido"
-      alert("❌ Error al generar splits: "+errMsg)
-      console.error("generarSplitsLocal error:",data)
+    try{
+      // Borrar splits anteriores EXCEPTO proveedores
+      const existR=await fetch(`/api/splits?contrato_id=${contrato.id}`,{headers:{Authorization:`Bearer ${token}`}})
+      const exist=await existR.json()
+      if(Array.isArray(exist)){
+        const toDel=exist.filter((s:any)=>s.tipo!=="proveedor")
+        await Promise.all(toDel.map((s:any)=>
+          fetch(`/api/splits?id=${s.id}`,{method:"DELETE",headers:{Authorization:`Bearer ${token}`}})
+        ))
+      }
+      const nuevos=generarSplitsDesdeContrato(contrato)
+      console.log("🔧 splits a generar:",nuevos.length, nuevos.map(s=>s.tipo))
+      if(nuevos.length===0){
+        alert("⚠️ No se generaron splits: el contrato no tiene artículos.")
+        setGenerandoLocal(null)
+        return
+      }
+      const r=await fetch("/api/splits",{
+        method:"POST",
+        headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},
+        body:JSON.stringify(nuevos)
+      })
+      console.log("🔧 POST /api/splits status:",r.status)
+      const data=await r.json()
+      console.log("🔧 POST /api/splits response:",data)
+      if(Array.isArray(data)&&data.length>0){
+        await cargar()
+      } else {
+        const errMsg=data?.error||data?.errors?.[0]?.error||JSON.stringify(data)||"Error desconocido"
+        alert("❌ Error al generar splits: "+errMsg)
+      }
+    }catch(err:any){
+      alert("❌ Error inesperado: "+err?.message)
+      console.error("generarSplitsLocal excepción:",err)
     }
     setGenerandoLocal(null)
   }
