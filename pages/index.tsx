@@ -9756,6 +9756,19 @@ const SPLIT_ESTADOS=[
   {id:"entregado",  label:"Entregado",  color:"#4a2d6e",bg:"#faf5ff"},
 ]
 
+function normalizarCatGlobal(raw:string):string{
+  const s=(raw||"").toUpperCase().trim()
+  if(!s||s==="GENERAL"||s.startsWith("EMAIL")||s.startsWith("OPCIÓN")||s.startsWith("OPCION")||s.startsWith("ADULTO")) return "SIN CATEGORÍA"
+  if(s.startsWith("MOBIL")) return "MOBILIARIO"
+  if(s.startsWith("FLOR")) return "FLORES"
+  if(s.startsWith("CARPA")||s.includes("ESTRUCTURA")||s.includes("ESTRUCT")) return "CARPAS"
+  if(s.startsWith("SERVIC")) return "SERVICIOS"
+  if(s.includes("VAJILLA")&&s.includes("MANTEL")) return "VAJILLA"
+  if(s.startsWith("VAJILLA")||s.startsWith("VAJILL")) return "VAJILLA"
+  if(s.startsWith("MANTEL")) return "MANTELERIA"
+  return "SIN CATEGORÍA"
+}
+
 function generarSplitsDesdeContrato(contrato:any):any[]{
   const arts=contrato.articulos||[]
   // Fecha preparación = día anterior al evento
@@ -9797,10 +9810,13 @@ function generarSplitsDesdeContrato(contrato:any):any[]{
       // Excluir TRASLADO, MONTAJE, ENVÍO de TODAS las hojas
       const nom=(a.nombre||"").toUpperCase()
       if(nom.includes("TRASLADO")||nom.includes("MONTAJE")||nom.includes("ENVIO")||nom.includes("ENVÍO"))return false
-      // Rutas = todos los artículos
+      // Rutas y Desmonte = todos los artículos
       if(tipo.cats.includes("__ALL__"))return true
-      const cat=(a.categoria||a.seccion||"").toUpperCase().trim()
-      return tipo.cats.some((cc:string)=>cat.includes(cc.toUpperCase()))
+      // Normalizar categoría igual que el dashboard
+      const catNorm=normalizarCatGlobal(a.seccion||a.categoria||"")
+      // Bases: CARPAS o ESTRUCTURA
+      if(tipo.id==="bases") return catNorm==="CARPAS"
+      return tipo.cats.includes(catNorm)
     })
   }))
 }
