@@ -10047,15 +10047,23 @@ function SplitsSection({token,contratos,logoUrl}:{token:string,contratos:any[],l
       ))
     }
     const nuevos=generarSplitsDesdeContrato(contrato)
+    if(nuevos.length===0){
+      alert("⚠️ No se generaron splits: el contrato no tiene artículos.")
+      setGenerandoLocal(null)
+      return
+    }
     const r=await fetch("/api/splits",{
       method:"POST",
       headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},
       body:JSON.stringify(nuevos)
     })
     const data=await r.json()
-    if(Array.isArray(data)){
-      // Reload full splits list
+    if(Array.isArray(data)&&data.length>0){
       await cargar()
+    } else {
+      const errMsg=data?.error||data?.errors?.[0]?.error||JSON.stringify(data)||"Error desconocido"
+      alert("❌ Error al generar splits: "+errMsg)
+      console.error("generarSplitsLocal error:",data)
     }
     setGenerandoLocal(null)
   }
